@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AI 3PL Warehouse Twin — B2B, B2C, Amazon & VAS</title>
+  <style>
+    :root { --bg:#090d14; --panel:rgba(13,19,30,.94); --border:rgba(255,255,255,.12); --accent:#3b82f6; --green:#10b981; --amber:#f59e0b; --text:#f1f5f9; --muted:#94a3b8; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:system-ui,-apple-system,sans-serif; }
+    html, body { width:100%; height:100%; overflow:hidden; background:var(--bg); color:var(--text); overscroll-behavior:none; }
+    #canvas-wrap { width:100vw; height:100vh; touch-action:none; cursor:grab; }
+    #canvas-wrap:active { cursor:grabbing; }
+    canvas { display:block; touch-action:none; }
+
+    #topbar { position:fixed; top:0; left:0; right:0; height:48px; z-index:30; background:rgba(9,13,20,.96); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; padding:0 10px; gap:6px; overflow-x:auto; }
+    .brand { font-weight:700; font-size:13px; display:flex; align-items:center; gap:5px; white-space:nowrap; }
+    .badge { background:linear-gradient(135deg,#2563eb,#10b981); color:#fff; font-size:9px; padding:2px 5px; border-radius:4px; }
+    .nav-tabs { display:flex; gap:4px; }
+    .tab-btn, button.ctrl { background:#1e293b; color:var(--text); border:1px solid #334155; border-radius:6px; padding:5px 8px; font-size:11px; cursor:pointer; font-weight:600; white-space:nowrap; }
+    .tab-btn.active, button.ctrl.active { background:var(--accent); border-color:#60a5fa; color:#fff; }
+
+    #prod-bar { position:fixed; top:48px; left:0; right:0; z-index:28; background:rgba(7,10,16,.94); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-around; padding:5px 10px; gap:12px; overflow-x:auto; font-family:ui-monospace,monospace; font-size:11px; }
+    .p-stat { display:flex; align-items:center; gap:5px; white-space:nowrap; }
+    .p-dot { width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 8px var(--green); animation:pulse 1.4s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+    .p-lbl { color:var(--muted); font-size:10px; }
+    .p-val { color:#38bdf8; font-weight:700; font-size:12px; }
+    .p-val.ok { color:#34d399; }
+
+    #controls { position:fixed; top:84px; left:10px; z-index:25; width:275px; max-height:calc(100vh - 96px); overflow-y:auto; background:var(--panel); backdrop-filter:blur(10px); border:1px solid var(--border); border-radius:10px; padding:11px; font-size:12px; }
+    .sec-title { font-size:10px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); margin:9px 0 5px; font-weight:700; }
+    .sec-title:first-child { margin-top:0; }
+    .s-row { margin-bottom:7px; }
+    .s-head { display:flex; justify-content:space-between; margin-bottom:2px; font-weight:600; font-size:11px; }
+    input[type="range"] { width:100%; accent-color:var(--accent); cursor:pointer; }
+    .toggle-row { display:flex; align-items:center; justify-content:space-between; background:rgba(255,255,255,.04); border:1px solid var(--border); border-radius:7px; padding:6px 8px; margin-bottom:7px; font-size:11px; font-weight:600; }
+    .btn-grid, .kpi-grid { display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-top:5px; }
+    .kpi { background:rgba(255,255,255,.04); border:1px solid var(--border); border-radius:7px; padding:6px; }
+    .k-lbl { font-size:9px; color:var(--muted); text-transform:uppercase; }
+    .k-val { font-size:12px; font-weight:700; margin-top:2px; color:#fff; }
+
+    .modal-panel { position:fixed; top:84px; right:10px; bottom:12px; z-index:26; width:min(660px,calc(100vw - 20px)); overflow-y:auto; display:none; background:rgba(9,13,20,.98); border:1px solid var(--border); border-radius:10px; padding:15px; font-size:12px; }
+    .modal-panel.open { display:block; }
+    table { width:100%; border-collapse:collapse; margin-bottom:12px; font-size:11px; }
+    th, td { text-align:left; padding:6px 5px; border-bottom:1px solid var(--border); }
+    th { color:var(--muted); background:rgba(255,255,255,.03); }
+    .pos { color:#34d399; font-weight:700; } .neg { color:#f87171; font-weight:700; }
+    .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; }
+    .note { font-size:11px; color:#cbd5e1; line-height:1.45; background:rgba(59,130,246,.1); border:1px solid rgba(59,130,246,.3); padding:8px; border-radius:7px; margin-bottom:10px; }
+    .chart-box { background:rgba(255,255,255,.03); border:1px solid var(--border); border-radius:8px; padding:10px; margin-bottom:12px; }
+
+    #toggle-ctrl { position:fixed; bottom:12px; left:10px; z-index:30; display:none; }
+    @media (max-width:720px) {
+      #controls { width:calc(100vw - 20px); max-height:42vh; top:auto; bottom:48px; }
+      #controls.collapsed { display:none; }
+      #toggle-ctrl { display:block; }
+    }
+  </style>
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three/examples/jsm/"}}</script>
+</head>
+<body>
+  <div id="topbar">
+    <div class="brand">🏭 AI 3PL Twin <span class="badge">B2B+B2C+AMZ</span></div>
+    <div class="nav-tabs">
+      <button class="tab-btn active" data-tab="3d">3D Floor</button>
+      <button class="tab-btn" data-tab="fin">Finance &amp; Charts</button>
+      <button class="tab-btn" data-tab="bills">Hidden Bills</button>
+      <button class="tab-btn" data-tab="clients">Lead Clients</button>
+    </div>
+  </div>
+
+  <div id="prod-bar">
+    <div class="p-stat"><span class="p-dot" id="live-dot"></span><span class="p-val ok" id="live-status">AI OPS LIVE</span></div>
+    <div class="p-stat"><span class="p-lbl">AMZ/B2C ORD/HR:</span><span class="p-val" id="live-ord">240</span></div>
+    <div class="p-stat"><span class="p-lbl">PALLETS MOVED:</span><span class="p-val" id="live-pal">0</span></div>
+    <div class="p-stat"><span class="p-lbl">AUTOSTORE:</span><span class="p-val" id="live-as">0</span></div>
+    <div class="p-stat"><span class="p-lbl">LKW DOCKS:</span><span class="p-val ok" id="live-lkw">AUTO-LOAD</span></div>
+  </div>
+
+  <div id="canvas-wrap"></div>
+
+  <div id="controls">
+    <div class="sec-title">Facility &amp; AI Automation</div>
+    <div class="s-row"><div class="s-head"><span>Warehouse Area</span><span id="val-area">1,500 m²</span></div><input type="range" id="in-area" min="1500" max="20000" step="500" value="1500"/></div>
+    <div class="s-row"><div class="s-head"><span>Clear Height</span><span id="val-height">8 m (4 lvls)</span></div><input type="range" id="in-height" min="8" max="14" step="2" value="8"/></div>
+    <div class="toggle-row"><span>Swisslog / AutoStore Cube</span><input type="checkbox" id="in-autostore" checked style="width:16px;height:16px;accent-color:#3b82f6"/></div>
+    <div class="toggle-row"><span>AI Auto-Scale Staff &amp; Machines</span><input type="checkbox" id="in-autoscale" checked style="width:16px;height:16px;accent-color:#10b981"/></div>
+    <div class="s-row"><div class="s-head"><span>B2C/Amazon Pack Stations</span><span id="val-pack">4</span></div><input type="range" id="in-pack" min="4" max="28" step="2" value="4"/></div>
+    <div class="s-row"><div class="s-head"><span>Order Pickers + AMRs</span><span id="val-pick">4</span></div><input type="range" id="in-pick" min="2" max="24" step="1" value="4"/></div>
+    <div class="s-row"><div class="s-head"><span>Forklifts (B2B/LKW)</span><span id="val-fl">3</span></div><input type="range" id="in-fl" min="2" max="16" step="1" value="3"/></div>
+    <div class="s-row"><div class="s-head"><span>Sim Speed</span><span id="val-speed">1.0x</span></div><input type="range" id="in-speed" min="0" max="3" step="0.5" value="1"/></div>
+
+    <div class="sec-title">360° Camera &amp; Zones</div>
+    <div class="btn-grid">
+      <button class="ctrl active" id="cam-iso">Isometric</button>
+      <button class="ctrl" id="cam-top">Top Plan</button>
+      <button class="ctrl" id="cam-as">AutoStore</button>
+      <button class="ctrl" id="cam-vas">VAS &amp; Cardboard</button>
+      <button class="ctrl" id="btn-orbit">360° Auto-Spin</button>
+      <button class="ctrl" id="btn-shell">Show Shell</button>
+      <button class="ctrl" id="btn-play">Pause Sim</button>
+      <button class="ctrl" id="btn-reset">Reset View</button>
+    </div>
+
+    <div class="sec-title">Live Facility Specs</div>
+    <div class="kpi-grid">
+      <div class="kpi"><div class="k-lbl">Dimensions</div><div class="k-val" id="kpi-dim">30×50m</div></div>
+      <div class="kpi"><div class="k-lbl">Scaled Office</div><div class="k-val" id="kpi-off">90 m²</div></div>
+      <div class="kpi"><div class="k-lbl">Pallets / AS Bins</div><div class="k-val" id="kpi-cap">980 / 960</div></div>
+      <div class="kpi"><div class="k-lbl">Break-Even</div><div class="k-val" id="kpi-be" style="color:#34d399">9 Clients</div></div>
+    </div>
+  </div>
+
+  <button class="tab-btn" id="toggle-ctrl">⚙️ Controls</button>
+
+  <!-- TAB 1: FINANCE & CHARTS -->
+  <div class="modal-panel" id="panel-fin">
+    <h2 style="font-size:15px;margin-bottom:3px">36-Month Finance, Startup Cash &amp; Income Scenarios</h2>
+    <p id="dash-sub" style="color:var(--muted);font-size:11px;margin-bottom:10px"></p>
+    <div class="sec-title">1. Total Cash Needed to Start (CAPEX + Deposit + 3-Mo Runway)</div>
+    <div class="kpi-grid" id="startup-grid" style="margin-bottom:10px"></div>
+    <div class="sec-title">2. Basic vs. Target vs. Extreme Monthly &amp; Annual Income</div>
+    <table><thead><tr><th>Scenario</th><th>Clients</th><th>Monthly Rev</th><th>Annual Rev</th><th>Annual Net Profit</th></tr></thead><tbody id="scen-tbody"></tbody></table>
+    <div class="sec-title">3. 36-Month Financial Growth Chart (Revenue vs. OPEX vs. EBITDA)</div>
+    <div class="chart-box" id="chart-svg-wrap"></div>
+    <div class="sec-title">4. Workforce Scaling (incl. +21% German Lohnnebenkosten)</div>
+    <table><thead><tr><th>Role / Department</th><th>Yr 1</th><th>Yr 2</th><th>Yr 3</th></tr></thead><tbody id="hire-tbody"></tbody></table>
+  </div>
+
+  <!-- TAB 2: ALL BILLS, INVOICES & HIDDEN COSTS -->
+  <div class="modal-panel" id="panel-bills">
+    <h2 style="font-size:15px;margin-bottom:3px">Complete Monthly Bills, Invoices &amp; Hidden Costs (Germany)</h2>
+    <p style="color:var(--muted);font-size:11px;margin-bottom:10px">Every recurring invoice &amp; hidden compliance cost scaled to your selected m².</p>
+    <div class="note" id="bills-summary"></div>
+    <div class="sec-title">Core Facility &amp; Operations Invoices (Monthly)</div>
+    <table><thead><tr><th>Invoice / Cost Item</th><th>Basis</th><th>Monthly (EUR)</th><th>Annual (EUR)</th></tr></thead><tbody id="core-bills-tbody"></tbody></table>
+    <div class="sec-title">Hidden &amp; Mandatory German Compliance Bills (Often Forgotten)</div>
+    <table><thead><tr><th>Hidden Cost / Authority</th><th>Why It Is Mandatory</th><th>Monthly (EUR)</th><th>Annual (EUR)</th></tr></thead><tbody id="hidden-bills-tbody"></tbody></table>
+  </div>
+
+  <!-- TAB 3: LEAD CLIENTS RESEARCH -->
+  <div class="modal-panel" id="panel-clients">
+    <h2 style="font-size:15px;margin-bottom:3px">Target Lead Clients (B2B, B2C, Amazon FBA &amp; VAS)</h2>
+    <p style="color:var(--muted);font-size:11px;margin-bottom:10px">Ideal client mix for Ingolstadt / Bavaria logistics hub to reach break-even fast.</p>
+    <div class="note" id="client-mix-note"></div>
+    <table><thead><tr><th>Client Segment</th><th>Services Used</th><th>Avg Pallets</th><th>Orders/Mo</th><th>Est. Invoice/Mo</th></tr></thead><tbody id="clients-tbody"></tbody></table>
+  </div>
+
+  <script type="module" src="./scene.js"></script>
+<div style="position:fixed;bottom:10px;right:12px;z-index:40;background:rgba(9,13,20,0.85);color:#cbd5e1;font-size:11px;padding:4px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.15);pointer-events:none;">© 2026 Shanmuga Srinivas Theru (Therova)</div>
+</body>
+</html>
