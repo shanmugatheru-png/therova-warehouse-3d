@@ -99,6 +99,7 @@
       <button class="ctrl" id="btn-orbit">360° Auto-Spin</button>
       <button class="ctrl" id="btn-shell">Show Shell</button>
       <button class="ctrl" id="btn-play">Pause Sim</button>
+      <button class="ctrl" id="cam-walk">🚶 Walk Mode</button>
       <button class="ctrl" id="btn-reset">Reset View</button>
     </div>
 
@@ -148,5 +149,14 @@
 
   <script type="module" src="./scene.js"></script>
 <div style="position:fixed;bottom:10px;right:12px;z-index:40;background:rgba(9,13,20,0.85);color:#cbd5e1;font-size:11px;padding:4px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.15);pointer-events:none;">© 2026 Shanmuga Srinivas Theru (Therova)</div>
+
+  <div id="walk-pad" style="display:none;position:fixed;bottom:52px;right:14px;z-index:35;background:rgba(9,13,20,.9);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:8px;text-align:center;user-select:none">
+    <div style="font-size:10px;color:#94a3b8;margin-bottom:5px;font-weight:700">WALK / INSPECT (WASD)</div>
+    <div style="display:grid;grid-template-columns:38px 38px 38px;gap:4px">
+      <div></div><button class="ctrl" id="w-fwd">▲</button><div></div>
+      <button class="ctrl" id="w-left">◀</button><button class="ctrl" id="w-back">▼</button><button class="ctrl" id="w-right">▶</button>
+    </div>
+    <button class="ctrl" id="w-exit" style="margin-top:6px;width:100%;background:#dc2626;border-color:#ef4444">Exit Walk</button>
+  </div>
 </body>
 </html>
